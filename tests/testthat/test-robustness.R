@@ -63,3 +63,41 @@ test_that("bias.corr argument of (M)BG/CNBD-k ConditionalExpectedTransactions (#
   expect_error(mbgcnbd.ConditionalExpectedTransactions(params, 32, 1, 10, 32, bias.corr = NA), "bias.corr")
   expect_error(mbgcnbd.ConditionalExpectedTransactions(params, 32, 1, 10, 32, bias.corr = "yes"), "bias.corr")
 })
+
+test_that("2-dim slice sampling of gamma parameters matches a Metropolis reference", {
+  skip_on_cran()
+  set.seed(1)
+  data <- rgamma(50, shape = 0.6, rate = 2)
+  hyper <- c(1e-3, 1e-3, 1e-3, 1e-3)
+  log_post <- function(lx) {
+    sh <- exp(lx[1])
+    ra <- exp(lx[2])
+    length(data) * (sh * log(ra) - lgamma(sh)) + (sh - 1) * sum(log(data)) - ra * sum(data) +
+      (hyper[1] - 1) * log(sh) - sh * hyper[2] + (hyper[3] - 1) * log(ra) - ra * hyper[4]
+  }
+  # reference: random-walk Metropolis on log scale
+  n <- 5e4
+  cur <- c(0, 0)
+  lp_cur <- log_post(cur)
+  ref <- matrix(NA_real_, n, 2)
+  for (i in 1:n) {
+    prop <- cur + rnorm(2, 0, 0.3)
+    lp_prop <- log_post(prop)
+    if (log(runif(1)) < lp_prop - lp_cur) {
+      cur <- prop
+      lp_cur <- lp_prop
+    }
+    ref[i, ] <- cur
+  }
+  ref <- ref[-(1:5e3), ]
+  # slice sampler, one step per call
+  x <- c(1, 1)
+  draws <- matrix(NA_real_, 1e4, 2)
+  for (i in 1:1e4) {
+    x <- BTYDplus:::slice_sample_gamma_parameters(data, x, hyper, steps = 1, w = 0.1)
+    draws[i, ] <- log(x)
+  }
+  draws <- draws[-(1:1e3), ]
+  expect_equal(colMeans(draws), colMeans(ref), tolerance = 0.05, scale = 1)
+  expect_equal(apply(draws, 2, sd), apply(ref, 2, sd), tolerance = 0.05, scale = 1)
+})
