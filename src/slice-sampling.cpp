@@ -87,13 +87,7 @@ static void slice_sample_cpp(slice_logfn logfn,
     }
   }
 
-  // note: L and R are initialized once with x0, and only their j-th element is
-  // updated for each coordinate j; this mirrors the original implementation
-  for (int j = 0; j < dim; j++) {
-    x[j] = x0[j];
-    L[j] = x0[j];
-    R[j] = x0[j];
-  }
+  for (int j = 0; j < dim; j++) x[j] = x0[j];
   logy = logfn(x, params);
 
   for (int i = 0; i < steps; i++) {
@@ -102,7 +96,13 @@ static void slice_sample_cpp(slice_logfn logfn,
       // draw uniformly from [0, y]
       logz = logy - exp_rand();
 
-      // expand search range
+      // expand search range along coordinate j; all other coordinates need
+      // to be at their current values, and not at stale values from stepping
+      // out along previous coordinates
+      for (int k = 0; k < dim; k++) {
+        L[k] = x[k];
+        R[k] = x[k];
+      }
       u = unif_0_1() * w;
       L[j] = x[j] - u;
       R[j] = x[j] + (w-u);
