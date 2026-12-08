@@ -155,9 +155,12 @@ double post_gamma_parameters(NumericVector log_data, NumericVector params) {
   double hyper2 = params[4];
   double hyper3 = params[5];
   double hyper4 = params[6];
+  // the last two terms are the log-Jacobian of the transformation to the log
+  // scale, on which this density is sampled: p(log x) = p(x) * x
   return len_x * (shape * log(rate) - lgamma(shape)) + (shape-1) * sum_log_x - rate * sum_x +
     (hyper1 - 1) * log(shape) - (shape * hyper2) +
-    (hyper3 - 1) * log(rate) - (rate * hyper4);
+    (hyper3 - 1) * log(rate) - (rate * hyper4) +
+    log_data[0] + log_data[1];
 }
 
 // [[Rcpp::export]]
