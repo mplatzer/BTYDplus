@@ -58,8 +58,6 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
   }
 
   x = clone(x0);
-  L = clone(x0);
-  R = clone(x0);
   logy = logfn(x, params);
 
   for (int i = 0; i < steps; i++) {
@@ -68,7 +66,11 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
       // draw uniformly from [0, y]
       logz = logy - rexp(1)[0];
 
-      // expand search range
+      // expand search range along coordinate j; all other coordinates need
+      // to be at their current values, and not at stale values from stepping
+      // out along previous coordinates
+      L = clone(x);
+      R = clone(x);
       u = runif(1)[0] * w;
       L[j] = x[j] - u;
       R[j] = x[j] + (w-u);
