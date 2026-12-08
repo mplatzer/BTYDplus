@@ -555,3 +555,33 @@ mcmc.PlotFrequencyInCalibration <- function(draws, cal.cbs, censor = 7,
   colnames(mat) <- paste0("freq.", colnames(mat))
   mat
 }
+
+
+# Check the list of chains returned by `mclapply` before merging them into
+# `mcmc.list` objects. Chains that failed are returned by `mclapply` either as
+# `try-error` objects (if an error was raised within the chain) or as `NULL`
+# (e.g. if the forked process got killed by the OS for running out of memory).
+# Without this check, the subsequent call to `mcmc.list` fails with the
+# misleading error "Arguments must be mcmc objects" (#76).
+check_mcmc_chains <- function(draws) {
+  is_failed <- function(draw) {
+    is.null(draw) || inherits(draw, "try-error") || !is.list(draw) || is.null(draw$level_2)
+  }
+  failed <- which(vapply(draws, is_failed, logical(1)))
+  if (length(failed) == 0) return(invisible(TRUE))
+  errors <- unlist(lapply(draws[failed], function(draw) {
+    if (!inherits(draw, "try-error")) return(NULL)
+    cond <- attr(draw, "condition")
+    if (inherits(cond, "condition")) conditionMessage(cond) else trimws(as.character(draw))
+  }))
+  msg <- paste0("MCMC chain(s) ", paste(failed, collapse = ", "), " of ", length(draws), " failed")
+  if (length(errors) > 0) {
+    msg <- paste0(msg, " with error: ", paste(unique(errors), collapse = "; "))
+  } else {
+    msg <- paste0(msg, " without returning a result. This usually means that the forked process was killed",
+                  " by the operating system, e.g. for running out of memory.")
+  }
+  msg <- paste0(msg, "\nConsider reducing memory usage by lowering `mc.cores`, increasing `thin`,",
+                " or running on fewer customers.")
+  stop(msg, call. = FALSE)
+}
