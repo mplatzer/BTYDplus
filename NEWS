@@ -1,3 +1,8 @@
+1.2.0.9000
+- fix `PlotFrequencyInCalibration` misaligning actual counts when a frequency bin is empty (#72)
+- allow `trace = 0` to disable logging in `pnbd.mcmc.DrawParameters`, `pggg.mcmc.DrawParameters` and `abe.mcmc.DrawParameters` (#44)
+- `elog2cbs` no longer warns for tibbles without a `sales` column (#63)
+
 1.2.0
 - add `legend` argument to `(m)bgcnbd.PlotTrackingInc`, `(m)bgcnbd.PlotTrackingCum`, `mcmc.PlotTrackingCum`, and `mcmc.PlotTrackingInc`
 - made vignette code compatible with BTYD 2.4.2

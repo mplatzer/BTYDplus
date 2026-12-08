@@ -534,7 +534,7 @@ mcmc.PlotFrequencyInCalibration <- function(draws, cal.cbs, censor = 7,
   # actual
   x_act <- cal.cbs$x
   x_act[x_act > censor] <- censor
-  x_act <- table(x_act)
+  x_act <- table(factor(x_act, levels = 0:censor))
 
   # expected
   x_est <- sapply(unique(cal.cbs$T.cal), function(tcal) {
