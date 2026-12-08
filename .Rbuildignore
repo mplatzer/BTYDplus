@@ -6,3 +6,4 @@
 ^\.lintr$
 ^cran-comments\.md$
 ^LICENSE\.md$
+^\.git$

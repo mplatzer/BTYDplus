@@ -1,4 +1,4 @@
-development version
+1.2.1
 - performance: faster MCMC samplers and post-processing, with unchanged results
   - C++ slice sampler no longer allocates vectors in its inner loops; Pareto/GGG draws are bit-identical for a given seed
   - Pareto/NBD (HB) individual-level Gibbs step runs in C++; draws are bit-identical for a given seed
