@@ -17,7 +17,7 @@
 #' @param thin Only every \code{thin}-th MCMC step will be returned.
 #' @param chains Number of MCMC chains to be run.
 #' @param mc.cores Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.
-#' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
+#' @param trace Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.
 #' @return List of length 2:
 #' \item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
 #' \item{\code{level_2}}{\code{\link[coda]{mcmc.list}}, with draws for cohort-level parameters}
@@ -190,7 +190,7 @@ abe.mcmc.DrawParameters <- function(cal.cbs, covariates = c(), mcmc = 2500, burn
     hyper_prior$beta_0[1, "log_mu"] <- log(mean(level_1["mu", ]))
 
     for (step in 1:(burnin + mcmc)) {
-      if (step %% trace == 0)
+      if (trace > 0 && step %% trace == 0)
         cat("chain:", chain_id, "step:", step, "of", (burnin + mcmc), "\n")
 
       # draw individual-level parameters

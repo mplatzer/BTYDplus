@@ -18,7 +18,7 @@
 #' @param mc.cores Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.
 #' @param use_data_augmentation deprecated
 #' @param param_init List of start values for cohort-level parameters.
-#' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
+#' @param trace Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.
 #' @return 2-element list:
 #' \describe{
 #'  \item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{lambda}, \code{tau}, \code{z}, \code{mu}}
@@ -154,7 +154,7 @@ pnbd.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
     ## run MCMC chain ##
 
     for (step in 1:(burnin + mcmc)) {
-      if (step %% trace == 0)
+      if (trace > 0 && step %% trace == 0)
         cat("chain:", chain_id, "step:", step, "of", (burnin + mcmc), "\n")
 
       # store

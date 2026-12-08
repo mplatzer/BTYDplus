@@ -1,5 +1,8 @@
 # BTYDplus (development version)
 
+- fix `PlotFrequencyInCalibration` misaligning actual counts when a frequency bin is empty (#72)
+- allow `trace = 0` to disable logging in `pnbd.mcmc.DrawParameters`, `pggg.mcmc.DrawParameters` and `abe.mcmc.DrawParameters` (#44)
+- `elog2cbs` no longer warns for tibbles without a `sales` column (#63)
 - add GitHub Actions CI (R CMD check, test coverage), replacing Travis CI
 - migrate tests to testthat 3rd edition
 - declare `parallel` in Imports; require R >= 3.5.0 and BTYD >= 2.4

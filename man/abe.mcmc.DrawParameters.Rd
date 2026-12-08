@@ -34,7 +34,7 @@ event log of a customer cohort with \code{\link{elog2cbs}}.}
 
 \item{mc.cores}{Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.}
 
-\item{trace}{Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.}
+\item{trace}{Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.}
 }
 \value{
 List of length 2:
