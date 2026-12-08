@@ -1,6 +1,4 @@
 
-context("misc")
-
 test_that("dc.check.model.params.safe", {
 
   params <- c(k = 1, r = 2, alpha = 3, a = 4, b = 6)

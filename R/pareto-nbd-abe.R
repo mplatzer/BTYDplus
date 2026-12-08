@@ -18,10 +18,10 @@
 #' @param chains Number of MCMC chains to be run.
 #' @param mc.cores Number of cores to use in parallel. Defaults to \code{min(chains, detectCores())}. Chains
 #'   run in forked processes on Unix, and in a PSOCK cluster on Windows.
-#' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
+#' @param trace Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.
 #' @return List of length 2:
-#' \item{\code{level_1}}{list of \code{\link{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
-#' \item{\code{level_2}}{\code{\link{mcmc.list}}, with draws for cohort-level parameters}
+#' \item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
+#' \item{\code{level_2}}{\code{\link[coda]{mcmc.list}}, with draws for cohort-level parameters}
 #' @export
 #' @seealso \code{\link{abe.GenerateData} } \code{\link{mcmc.PAlive} } \code{\link{mcmc.DrawFutureTransactions} }
 #' @references Abe, M. (2009). "Counting your customers" one by one: A
@@ -191,7 +191,7 @@ abe.mcmc.DrawParameters <- function(cal.cbs, covariates = c(), mcmc = 2500, burn
     hyper_prior$beta_0[1, "log_mu"] <- log(mean(level_1["mu", ]))
 
     for (step in 1:(burnin + mcmc)) {
-      if (step %% trace == 0)
+      if (trace > 0 && step %% trace == 0)
         cat("chain:", chain_id, "step:", step, "of", (burnin + mcmc), "\n")
 
       # draw individual-level parameters
@@ -241,6 +241,7 @@ abe.mcmc.DrawParameters <- function(cal.cbs, covariates = c(), mcmc = 2500, burn
 
   # run multiple chains - executed in parallel if possible
   draws <- run_mcmc_chains(chains, mc.cores, function(i) run_single_chain(i, cal.cbs, hyper_prior = hyper_prior))
+  check_mcmc_chains(draws)
 
   # merge chains into code::mcmc.list objects
   out <- list(level_1 = lapply(1:nrow(cal.cbs), function(i) mcmc.list(lapply(draws, function(draw) draw$level_1[[i]]))),

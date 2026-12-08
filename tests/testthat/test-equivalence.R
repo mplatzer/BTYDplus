@@ -1,5 +1,3 @@
-context("equivalence")
-
 # These tests guard the performance-oriented rewrites (C++ ports, vectorization)
 # against changing results. Where the RNG stream is consumed in the same order
 # as before, results are compared (near-)exactly; otherwise they are compared

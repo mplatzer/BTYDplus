@@ -1,9 +1,10 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
-^\.travis\.yml$
+^\.github$
+^\.claude$
 ^data-raw$
-^appveyor\.yml$
 ^\.lintr$
 ^cran-comments\.md$
 ^LICENSE\.md$
 ^\.git$
+^codecov\.yml$

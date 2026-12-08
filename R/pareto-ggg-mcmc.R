@@ -19,10 +19,10 @@
 #' @param mc.cores Number of cores to use in parallel. Defaults to \code{min(chains, detectCores())}. Chains
 #'   run in forked processes on Unix, and in a PSOCK cluster on Windows.
 #' @param param_init List of start values for cohort-level parameters.
-#' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
+#' @param trace Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.
 #' @return List of length 2:
-#' \item{\code{level_1}}{list of \code{\link{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
-#' \item{\code{level_2}}{\code{\link{mcmc.list}}, with draws for cohort-level parameters \code{r}, \code{alpha}, \code{s}, \code{beta}, \code{t}, \code{gamma}}
+#' \item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
+#' \item{\code{level_2}}{\code{\link[coda]{mcmc.list}}, with draws for cohort-level parameters \code{r}, \code{alpha}, \code{s}, \code{beta}, \code{t}, \code{gamma}}
 #' @export
 #' @references Platzer, M., & Reutterer, T. (2016). Ticking away the moments:
 #'   Timing regularity helps to better predict customer activity. Marketing
@@ -161,7 +161,7 @@ pggg.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
     ## run MCMC chain ##
 
     for (step in 1:(burnin + mcmc)) {
-      if (step %% trace == 0)
+      if (trace > 0 && step %% trace == 0)
         cat("chain:", chain_id, "step:", step, "of", (burnin + mcmc), "\n")
 
       # store
@@ -223,6 +223,7 @@ pggg.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
 
   # run multiple chains - executed in parallel if possible
   draws <- run_mcmc_chains(chains, mc.cores, function(i) run_single_chain(i, cal.cbs, hyper_prior))
+  check_mcmc_chains(draws)
 
   # merge chains into code::mcmc.list objects
   out <- list(level_1 = lapply(1:nrow(cal.cbs), function(i) mcmc.list(lapply(draws, function(draw) draw$level_1[[i]]))),

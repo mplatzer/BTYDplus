@@ -1,5 +1,3 @@
-context("mle")
-
 test_that("BG/CNBD-k", {
 
   # validate against BTYD implementation
@@ -14,9 +12,9 @@ test_that("BG/CNBD-k", {
                              date.zero)
   cbs  <- sim$cbs
   elog <- sim$elog
-  expect_is(elog$date, "POSIXct")
-  expect_is(cbs$first, "POSIXct")
-  expect_equal(min(sim$elog$date), as.POSIXct(date.zero))
+  expect_s3_class(elog$date, "POSIXct")
+  expect_s3_class(cbs$first, "POSIXct")
+  expect_equal(min(sim$elog$date), as.POSIXct(date.zero), ignore_attr = "tzone")
 
   params_est_btyd <- BTYD::bgnbd.EstimateParameters(cbs)
   params_est_btyd_plus <- bgcnbd.EstimateParameters(cbs, k = 1)[-1]

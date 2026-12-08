@@ -77,6 +77,16 @@ static void slice_sample_cpp(slice_logfn logfn,
   double u, r0, r1, logy, logz, logys;
   double x[SLICE_MAX_DIM], xs[SLICE_MAX_DIM], L[SLICE_MAX_DIM], R[SLICE_MAX_DIM];
 
+  // a non-finite or non-positive step width (e.g. due to a heterogeneity
+  // parameter that underflowed to zero) would turn the search interval into NaN
+  if (!R_FINITE(w) || w <= 0) {
+    if (R_FINITE(lower) && R_FINITE(upper)) {
+      w = upper - lower;
+    } else {
+      w = 1;
+    }
+  }
+
   // note: L and R are initialized once with x0, and only their j-th element is
   // updated for each coordinate j; this mirrors the original implementation
   for (int j = 0; j < dim; j++) {
@@ -118,7 +128,13 @@ static void slice_sample_cpp(slice_logfn logfn,
         else
           r1 = xs[j];
       } while (cnt<1e4);
-      if (cnt==1e4) ::Rf_error("slice_sample_cpp loop did not finish");
+      if (cnt==1e4) ::Rf_error(
+        "slice sampler did not converge (slice_sample_cpp loop did not finish). "
+        "This typically happens when the data carries too little information to "
+        "identify the model parameters, e.g. with very few customers or very few "
+        "repeat transactions, so that the chain drifts towards degenerate values. "
+        "Consider using a larger cohort, or providing reasonable starting values "
+        "via `param_init`.");
 
       for (int k = 0; k < dim; k++) x[k] = xs[k];
       logy = logys;
@@ -182,9 +198,15 @@ NumericVector slice_sample_gamma_parameters(NumericVector data, NumericVector in
   NumericVector params = NumericVector::create(data.size(), sum(data), sum(log(data)),
                                                 hyper[0], hyper[1], hyper[2], hyper[3]);
   if (init.size() != 2) ::Rf_error("init needs to be of size 2");
-  double x0[2] = {log(init[0]), log(init[1])};
+  // bound the log-scale parameters to [-30, 30] to avoid numeric under-/overflow
+  // of shape and rate, which can otherwise drift towards 0 for small datasets
+  // with little information (#61); this mirrors the bound used for mu
+  double lower = -30;
+  double upper = 30;
+  double x0[2];
+  for (int j = 0; j < 2; j++) x0[j] = std::min(std::max(log(init[j]), lower), upper);
   double res[2];
-  slice_sample_cpp(post_gamma_parameters, params.begin(), x0, 2, res, steps, w, -INFINITY, INFINITY);
+  slice_sample_cpp(post_gamma_parameters, params.begin(), x0, 2, res, steps, w, lower, upper);
   return NumericVector::create(exp(res[0]), exp(res[1]));
 }
 

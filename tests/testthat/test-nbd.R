@@ -1,5 +1,3 @@
-context("mle")
-
 test_that("NBD", {
 
   # generate artificial NBD data

@@ -6,6 +6,6 @@
 #' @import stats
 #' @import graphics
 #' @importFrom Rcpp sourceCpp
-#' @useDynLib BTYDplus
-#' 
+#' @useDynLib BTYDplus, .registration = TRUE
+#'
 NULL

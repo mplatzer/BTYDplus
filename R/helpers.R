@@ -290,7 +290,7 @@ elog2cbs <- function(elog, units = "week", T.cal = NULL, T.tot = NULL) {
   }
   if (!all(c("cust", "date") %in% names(elog))) stop("`elog` must have fields `cust` and `date`")
   if (!any(c("Date", "POSIXt") %in% class(elog$date))) stop("`date` field must be of class `Date` or `POSIXt`")
-  if ("sales" %in% names(elog) & !is.numeric(elog$sales)) stop("`sales` field must be numeric")
+  if ("sales" %in% names(elog) && !is.numeric(elog$sales)) stop("`sales` field must be numeric")
   if (is.data.frame(elog) && nrow(elog) == 0) stop("data.frame supplied to elog2cbs must not be empty")
   if (is.null(T.cal)) T.cal <- max(elog$date)
   if (is.null(T.tot)) T.tot <- max(elog$date)
@@ -568,5 +568,12 @@ run_mcmc_chains <- function(chains, mc.cores, FUN) {
   on.exit(stopCluster(cl), add = TRUE)
   clusterCall(cl, function(paths) invisible(.libPaths(paths)), .libPaths())
   clusterSetRNGStream(cl, iseed)
-  parLapply(cl, seq_len(chains), FUN)
+  # return failed chains as `try-error`, as `mclapply` does, so that
+  # `check_mcmc_chains` can report them
+  parLapply(cl, seq_len(chains), try_chain(FUN))
+}
+
+try_chain <- function(FUN) {
+  force(FUN)
+  function(i) try(FUN(i), silent = TRUE)
 }

@@ -35,12 +35,12 @@ event log of a customer cohort with \code{\link{elog2cbs}}.}
 \item{mc.cores}{Number of cores to use in parallel. Defaults to \code{min(chains, detectCores())}. Chains
 run in forked processes on Unix, and in a PSOCK cluster on Windows.}
 
-\item{trace}{Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.}
+\item{trace}{Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.}
 }
 \value{
 List of length 2:
-\item{\code{level_1}}{list of \code{\link{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
-\item{\code{level_2}}{\code{\link{mcmc.list}}, with draws for cohort-level parameters}
+\item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
+\item{\code{level_2}}{\code{\link[coda]{mcmc.list}}, with draws for cohort-level parameters}
 }
 \description{
 Returns draws from the posterior distributions of the Pareto/NBD (Abe)

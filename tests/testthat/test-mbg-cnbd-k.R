@@ -1,5 +1,3 @@
-context("mle")
-
 test_that("MBG/CNBD-k", {
 
   # generate artificial MBG/CNBD-k data
