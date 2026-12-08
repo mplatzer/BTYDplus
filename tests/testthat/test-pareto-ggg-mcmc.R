@@ -1,5 +1,3 @@
-context("mcmc")
-
 test_that("Pareto/GGG MCMC", {
 
   # generate artificial Pareto/GGG data

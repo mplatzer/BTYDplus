@@ -1,5 +1,3 @@
-context("elog2cbs")
-
 test_that("elog2cbs", {
 
   elog <- data.frame(cust = c(1, 1, 1, 1, 1, 2, 3), date = Sys.Date() + c(0, 14, 14, 28, 35, 7, 24))
@@ -12,8 +10,8 @@ test_that("elog2cbs", {
   T.tot <- Sys.Date() + 30
 
   # check that the return type matches the input type
-  expect_is(elog2cbs(elog), "data.frame")
-  expect_is(elog2cbs(elog_dt), "data.table")
+  expect_s3_class(elog2cbs(elog), "data.frame")
+  expect_s3_class(elog2cbs(elog_dt), "data.table")
 
   # check that we can also properly handle POSIXt
   expect_equal(elog2cbs(elog_time, units = "secs", T.cal = as.character(min(elog_time$date) + 21))[, 1:4],

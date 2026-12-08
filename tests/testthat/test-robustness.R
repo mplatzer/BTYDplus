@@ -1,5 +1,3 @@
-context("robustness")
-
 test_that("failed MCMC chains raise an informative error (#76)", {
   ok_chain <- list(level_1 = list(), level_2 = coda::mcmc(matrix(1:4, ncol = 2)))
   err_chain <- try(stop("cannot allocate vector of size 1.2 Gb"), silent = TRUE)

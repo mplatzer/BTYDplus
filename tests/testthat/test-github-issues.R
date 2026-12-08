@@ -1,5 +1,3 @@
-context("regressions for GitHub issues")
-
 test_that("PlotFrequencyInCalibration handles empty frequency bins (#72)", {
   # nobody has 2, 4, 6 or 7 repeat transactions
   cbs <- data.frame(x = c(0, 0, 1, 1, 3, 5, 5, 9), t.x = c(0, 0, 1, 2, 3, 4, 5, 6), T.cal = 10)
