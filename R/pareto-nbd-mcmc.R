@@ -20,9 +20,9 @@
 #' @param param_init List of start values for cohort-level parameters.
 #' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
 #' @return 2-element list:
-#' \itemize{
-#'  \item{\code{level_1 }}{list of \code{\link{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{lambda}, \code{tau}, \code{z}, \code{mu}}
-#'  \item{\code{level_2 }}{\code{\link{mcmc.list}}, with draws for cohort-level parameters \code{r}, \code{alpha}, \code{s}, \code{beta}}
+#' \describe{
+#'  \item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{lambda}, \code{tau}, \code{z}, \code{mu}}
+#'  \item{\code{level_2}}{\code{\link[coda]{mcmc.list}}, with draws for cohort-level parameters \code{r}, \code{alpha}, \code{s}, \code{beta}}
 #' }
 #' @export
 #' @seealso \code{\link{pnbd.GenerateData} } \code{\link{mcmc.DrawFutureTransactions} } \code{\link{mcmc.PAlive} }

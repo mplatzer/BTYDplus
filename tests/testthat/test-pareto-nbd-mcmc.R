@@ -1,5 +1,3 @@
-context("mcmc")
-
 test_that("Pareto/NBD MCMC", {
 
   # test Pareto/NBD data generator
@@ -10,14 +8,14 @@ test_that("Pareto/NBD MCMC", {
   date.zero <- "2010-01-01"
   sim <- pggg.GenerateData(5, T.cal, T.star, params, date.zero)
   expect_equal(names(sim), c("cbs", "elog"))
-  expect_is(sim$cbs, "data.frame")
-  expect_is(sim$elog, "data.frame")
+  expect_s3_class(sim$cbs, "data.frame")
+  expect_s3_class(sim$elog, "data.frame")
   expect_equal(names(sim$elog), c("cust", "t", "date"))
   expect_equal(nrow(sim$cbs), n)
   expect_equal(uniqueN(sim$elog$cust), n)
-  expect_is(sim$elog$date, "POSIXct")
-  expect_equal(min(sim$elog$date), as.POSIXct(date.zero))
-  expect_equal(min(sim$cbs$first), as.POSIXct(date.zero))
+  expect_s3_class(sim$elog$date, "POSIXct")
+  expect_equal(min(sim$elog$date), as.POSIXct(date.zero), ignore_attr = "tzone")
+  expect_equal(min(sim$cbs$first), as.POSIXct(date.zero), ignore_attr = "tzone")
   sim_elog <- sim$elog
   sim_cbs <- sim$cbs
   # recreate CBS via `elog2cbs`

@@ -1,5 +1,3 @@
-context("mcmc")
-
 test_that("MCMC Helpers", {
 
   mcmc <- 100
@@ -26,7 +24,7 @@ test_that("MCMC Helpers", {
 
   # draw future transactions
   pnbd_xstar_draws <- mcmc.DrawFutureTransactions(pnbd_cbs, pnbd_draws)
-  expect_is(pnbd_xstar_draws, "matrix")
+  expect_true(is.matrix(pnbd_xstar_draws))
   expect_equal(dim(pnbd_xstar_draws), c(mcmc * chains / thin, nrow(pnbd_cbs)))
   size <- 1
   pnbd_xstar_draws1 <- mcmc.DrawFutureTransactions(pnbd_cbs, pnbd_draws, sample_size = size)
@@ -47,15 +45,15 @@ test_that("MCMC Helpers", {
 
   # test Palive
   palive <- mcmc.PAlive(pnbd_draws)
-  expect_is(palive, "numeric")
+  expect_type(palive, "double")
   expect_true(all(palive >= 0))
   expect_true(all(palive <= 1))
-  expect_is(mcmc.PAlive(pggg_draws), "numeric")
-  expect_is(mcmc.PAlive(abe_draws), "numeric")
+  expect_type(mcmc.PAlive(pggg_draws), "double")
+  expect_type(mcmc.PAlive(abe_draws), "double")
 
   # test Pactive
   pactive <- mcmc.PActive(pnbd_xstar_draws)
-  expect_is(pactive, "numeric")
+  expect_type(pactive, "double")
   expect_true(all(pactive >= 0))
   expect_true(all(pactive <= 1))
 

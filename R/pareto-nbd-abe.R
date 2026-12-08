@@ -19,8 +19,8 @@
 #' @param mc.cores Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.
 #' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
 #' @return List of length 2:
-#' \item{\code{level_1}}{list of \code{\link{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
-#' \item{\code{level_2}}{\code{\link{mcmc.list}}, with draws for cohort-level parameters}
+#' \item{\code{level_1}}{list of \code{\link[coda]{mcmc.list}}s, one for each customer, with draws for customer-level parameters \code{k}, \code{lambda}, \code{tau}, \code{z}, \code{mu}}
+#' \item{\code{level_2}}{\code{\link[coda]{mcmc.list}}, with draws for cohort-level parameters}
 #' @export
 #' @seealso \code{\link{abe.GenerateData} } \code{\link{mcmc.PAlive} } \code{\link{mcmc.DrawFutureTransactions} }
 #' @references Abe, M. (2009). "Counting your customers" one by one: A

@@ -1,5 +1,3 @@
-context("timing")
-
 test_that("estimateRegularity", {
 
   # generate Erlang-3 with various lambdas

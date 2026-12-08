@@ -1,5 +1,3 @@
-context("mcmc")
-
 test_that("Pareto/NBD (Abe) MCMC", {
 
   # test basic data simulation
