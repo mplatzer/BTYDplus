@@ -47,6 +47,16 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
   double u, r0, r1, logy, logz, logys;
   NumericVector x, xs, L, R;
 
+  // a non-finite or non-positive step width (e.g. due to a heterogeneity
+  // parameter that underflowed to zero) would turn the search interval into NaN
+  if (!R_FINITE(w) || w <= 0) {
+    if (R_FINITE(lower) && R_FINITE(upper)) {
+      w = upper - lower;
+    } else {
+      w = 1;
+    }
+  }
+
   x = clone(x0);
   L = clone(x0);
   R = clone(x0);
@@ -84,7 +94,13 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
         else
           r1 = xs[j];
       } while (cnt<1e4);
-      if (cnt==1e4) ::Rf_error("slice_sample_cpp loop did not finish");
+      if (cnt==1e4) ::Rf_error(
+        "slice sampler did not converge (slice_sample_cpp loop did not finish). "
+        "This typically happens when the data carries too little information to "
+        "identify the model parameters, e.g. with very few customers or very few "
+        "repeat transactions, so that the chain drifts towards degenerate values. "
+        "Consider using a larger cohort, or providing reasonable starting values "
+        "via `param_init`.");
 
       x = clone(xs);
       logy = logys;
@@ -147,7 +163,13 @@ NumericVector slice_sample_gamma_parameters(NumericVector data, NumericVector in
                                             NumericVector hyper, double steps = 20, double w = 1) {
   NumericVector params = NumericVector::create(data.size(), sum(data), sum(log(data)),
                                                 hyper[0], hyper[1], hyper[2], hyper[3]);
-  return exp(slice_sample_cpp(post_gamma_parameters, params, log(init), steps, w, -INFINITY, INFINITY));
+  // bound the log-scale parameters to [-30, 30] to avoid numeric under-/overflow
+  // of shape and rate, which can otherwise drift towards 0 for small datasets
+  // with little information (#61); this mirrors the bound used for mu
+  double lower = -30;
+  double upper = 30;
+  NumericVector log_init = pmin(pmax(log(init), lower), upper);
+  return exp(slice_sample_cpp(post_gamma_parameters, params, log_init, steps, w, lower, upper));
 }
 
 /*** R

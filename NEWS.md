@@ -3,6 +3,9 @@
 - fix `PlotFrequencyInCalibration` misaligning actual counts when a frequency bin is empty (#72)
 - allow `trace = 0` to disable logging in `pnbd.mcmc.DrawParameters`, `pggg.mcmc.DrawParameters` and `abe.mcmc.DrawParameters` (#44)
 - `elog2cbs` no longer warns for tibbles without a `sales` column (#63)
+- MCMC samplers (`pnbd.mcmc.DrawParameters`, `pggg.mcmc.DrawParameters`, `abe.mcmc.DrawParameters`) now report failed chains with a clear error, incl. the underlying error message, instead of the misleading "Arguments must be mcmc objects" (#76)
+- `pggg.mcmc.DrawParameters` no longer fails with "slice_sample_cpp loop did not finish" for small datasets with few repeat transactions; heterogeneity parameters are now bounded to avoid numeric underflow, and the remaining error explains the likely cause (#61)
+- add `bias.corr` argument to `(m)bgcnbd.ConditionalExpectedTransactions` to explicitly control the bias correction, which was so far only applied heuristically for 100+ customers (#73)
 - add GitHub Actions CI (R CMD check, test coverage), replacing Travis CI
 - migrate tests to testthat 3rd edition
 - declare `parallel` in Imports; require R >= 3.5.0 and BTYD >= 2.4
