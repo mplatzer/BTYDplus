@@ -465,10 +465,32 @@ xbgcnbd.PAlive <- function(params, x, t.x, T.cal, dropout_at_zero = NULL) {
 #'   calibration period.
 #' @param T.cal Length of calibration period, or a vector of calibration period
 #'   lengths.
+#' @param bias.corr Whether to apply a bias correction (see Details).
+#'   \code{NULL} (default) applies it automatically if the inputs look like a
+#'   full customer cohort, i.e. if \code{x}, \code{t.x} and \code{T.cal} are
+#'   of equal length and of length 100 or more. \code{TRUE} or \code{FALSE}
+#'   force or suppress the correction.
 #' @return Number of transactions a customer is expected to make in a time
 #'   period of length t, conditional on their past behavior. If any of the input
 #'   parameters has a length greater than 1, this will be a vector of expected
 #'   number of transactions.
+#' @details For \code{k > 1} no closed-form expression for the conditional
+#'   expectation is available, and it is approximated via the corresponding
+#'   expression of the (M)BG/NBD model with the scale parameter adjusted by
+#'   \code{k}. This approximation is biased. The bias correction rescales all
+#'   individual-level estimates by a common factor, so that their sum matches
+#'   the exact (unconditional) expected number of transactions of the cohort
+#'   during \code{T.star}, i.e. the sum of \code{\link{mbgcnbd.Expectation}}
+#'   (resp. \code{\link{bgcnbd.Expectation}}) over \code{T.cal + T.star}
+#'   minus that over \code{T.cal}. This is only valid
+#'   if the passed customers represent the full cohort that the parameters were
+#'   estimated on (or a representative sample thereof): for a single customer
+#'   or an arbitrary subset (e.g. only the most active customers) the
+#'   correction would distort the estimates. Therefore set \code{bias.corr =
+#'   FALSE} when passing a non-representative subset of customers, and
+#'   \code{bias.corr = TRUE} when passing a full cohort of fewer than 100
+#'   customers. For \code{k = 1} the expression is exact and no correction is
+#'   applied.
 #' @export
 #' @references (M)BG/CNBD-k: Reutterer, T., Platzer, M., & Schroeder, N. (2020).
 #'   Leveraging purchase regularity for predicting customer behavior the easy
@@ -485,19 +507,27 @@ xbgcnbd.PAlive <- function(params, x, t.x, T.cal, dropout_at_zero = NULL) {
 #' head(xstar.est) # expected number of transactions for first 6 customers
 #' sum(xstar.est) # expected total number of transactions during holdout
 #' }
-mbgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.cal) {
-  xbgcnbd.ConditionalExpectedTransactions(params, T.star, x, t.x, T.cal, dropout_at_zero = TRUE)
+mbgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.cal, bias.corr = NULL) {
+  xbgcnbd.ConditionalExpectedTransactions(params, T.star, x, t.x, T.cal, dropout_at_zero = TRUE,
+                                          bias.corr = bias.corr)
 }
 
 #' @rdname mbgcnbd.ConditionalExpectedTransactions
 #' @export
-bgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.cal) {
-  xbgcnbd.ConditionalExpectedTransactions(params, T.star, x, t.x, T.cal, dropout_at_zero = FALSE)
+bgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.cal, bias.corr = NULL) {
+  xbgcnbd.ConditionalExpectedTransactions(params, T.star, x, t.x, T.cal, dropout_at_zero = FALSE,
+                                          bias.corr = bias.corr)
 }
 
 #' @keywords internal
-xbgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.cal, dropout_at_zero = NULL) {
+xbgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.cal, dropout_at_zero = NULL,
+                                                    bias.corr = NULL) {
   stopifnot(!is.null(dropout_at_zero))
+  if (!is.null(bias.corr) && !(is.logical(bias.corr) && length(bias.corr) == 1 && !is.na(bias.corr)))
+    stop("bias.corr must be NULL, TRUE or FALSE.")
+  # heuristic for whether the full customer cohort has been passed; evaluated
+  # on the original input lengths, i.e. before recycling
+  is.full.cohort <- length(x) == length(t.x) && length(x) == length(T.cal) && length(x) >= 100
   max.length <- max(length(T.star), length(x), length(t.x), length(T.cal))
   if (max.length %% length(T.star))
     warning("Maximum vector length not a multiple of the length of T.star")
@@ -558,9 +588,10 @@ xbgcnbd.ConditionalExpectedTransactions <- function(params, T.star, x, t.x, T.ca
   P3 <- xbgcnbd.PAlive(params = params, x = x, t.x = t.x, T.cal = T.cal, dropout_at_zero = dropout_at_zero)
   exp <- P1 * P2 * P3
   # Adjust bias BG/NBD-based approximation by scaling via the Unconditional
-  # Expectations (for wich we have exact expression). Only do so, if we can
-  # safely assume that the full customer cohort is passed.
-  do.bias.corr <- k > 1 && length(x) == length(t.x) && length(x) == length(T.cal) && length(x) >= 100
+  # Expectations (for which we have exact expression). Only do so, if we can
+  # safely assume that the full customer cohort is passed (or if the user
+  # explicitly asks for it via `bias.corr = TRUE`).
+  do.bias.corr <- k > 1 && (if (is.null(bias.corr)) is.full.cohort else bias.corr)
   if (do.bias.corr) {
     sum.cal <- sum(xbgcnbd.Expectation(params = params, t = T.cal, dropout_at_zero = dropout_at_zero))
     sum.tot <- sum(xbgcnbd.Expectation(params = params, t = T.cal + T.star, dropout_at_zero = dropout_at_zero))

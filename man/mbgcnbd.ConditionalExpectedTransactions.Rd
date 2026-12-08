@@ -5,9 +5,23 @@
 \alias{bgcnbd.ConditionalExpectedTransactions}
 \title{(M)BG/CNBD-k Conditional Expected Transactions}
 \usage{
-mbgcnbd.ConditionalExpectedTransactions(params, T.star, x, t.x, T.cal)
+mbgcnbd.ConditionalExpectedTransactions(
+  params,
+  T.star,
+  x,
+  t.x,
+  T.cal,
+  bias.corr = NULL
+)
 
-bgcnbd.ConditionalExpectedTransactions(params, T.star, x, t.x, T.cal)
+bgcnbd.ConditionalExpectedTransactions(
+  params,
+  T.star,
+  x,
+  t.x,
+  T.cal,
+  bias.corr = NULL
+)
 }
 \arguments{
 \item{params}{A vector with model parameters \code{k}, \code{r},
@@ -24,6 +38,12 @@ calibration period.}
 
 \item{T.cal}{Length of calibration period, or a vector of calibration period
 lengths.}
+
+\item{bias.corr}{Whether to apply a bias correction (see Details).
+\code{NULL} (default) applies it automatically if the inputs look like a
+full customer cohort, i.e. if \code{x}, \code{t.x} and \code{T.cal} are
+of equal length and of length 100 or more. \code{TRUE} or \code{FALSE}
+force or suppress the correction.}
 }
 \value{
 Number of transactions a customer is expected to make in a time
@@ -35,6 +55,25 @@ Number of transactions a customer is expected to make in a time
 Uses (M)BG/CNBD-k model parameters and a customer's past transaction behavior
 to return the number of transactions they are expected to make in a given
 time period.
+}
+\details{
+For \code{k > 1} no closed-form expression for the conditional
+  expectation is available, and it is approximated via the corresponding
+  expression of the (M)BG/NBD model with the scale parameter adjusted by
+  \code{k}. This approximation is biased. The bias correction rescales all
+  individual-level estimates by a common factor, so that their sum matches
+  the exact (unconditional) expected number of transactions of the cohort
+  during \code{T.star}, i.e. the sum of \code{\link{mbgcnbd.Expectation}}
+  (resp. \code{\link{bgcnbd.Expectation}}) over \code{T.cal + T.star}
+  minus that over \code{T.cal}. This is only valid
+  if the passed customers represent the full cohort that the parameters were
+  estimated on (or a representative sample thereof): for a single customer
+  or an arbitrary subset (e.g. only the most active customers) the
+  correction would distort the estimates. Therefore set \code{bias.corr =
+  FALSE} when passing a non-representative subset of customers, and
+  \code{bias.corr = TRUE} when passing a full cohort of fewer than 100
+  customers. For \code{k = 1} the expression is exact and no correction is
+  applied.
 }
 \examples{
 \dontrun{
