@@ -21,3 +21,11 @@ xbgcnbd_exp_cpp <- function(params, t, dropout_at_zero = FALSE) {
     .Call('_BTYDplus_xbgcnbd_exp_cpp', PACKAGE = 'BTYDplus', params, t, dropout_at_zero)
 }
 
+draw_future_transactions_cpp <- function(Tcal, Tstar, tx, tau, k, lambda) {
+    .Call('_BTYDplus_draw_future_transactions_cpp', PACKAGE = 'BTYDplus', Tcal, Tstar, tx, tau, k, lambda)
+}
+
+pnbd_draw_level_1_cpp <- function(level_1_cur, x, tx, Tcal, r, alpha, s, beta) {
+    .Call('_BTYDplus_pnbd_draw_level_1_cpp', PACKAGE = 'BTYDplus', level_1_cur, x, tx, Tcal, r, alpha, s, beta)
+}
+

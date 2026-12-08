@@ -542,3 +542,31 @@ dc.PlotRecVsConditionalExpectedFrequency <- function(t.x, actual, expected,
   legend("topleft", legend = c("Actual", "Model"), col = 1:2, lty = 1:2, lwd = 1)
   return(comparison)
 }
+
+
+# Runs `FUN(i)` for each chain `i` in `1:chains`, in parallel if possible.
+#
+# Uses forked processes (`parallel::mclapply`) where available, and a PSOCK
+# cluster (`parallel::makePSOCKcluster`) on Windows, so that `mc.cores` is
+# honoured on all platforms. The PSOCK backend can also be selected on Unix via
+# `options(BTYDplus.parallel = "psock")`. The PSOCK cluster is seeded from the
+# current RNG state via `parallel::clusterSetRNGStream`, so that results are
+# reproducible with `set.seed`.
+run_mcmc_chains <- function(chains, mc.cores, FUN) {
+  ncores <- if (is.null(mc.cores)) min(chains, detectCores()) else min(chains, mc.cores)
+  ncores <- max(1L, as.integer(ncores), na.rm = TRUE)
+  if (ncores == 1)
+    return(lapply(seq_len(chains), FUN))
+  backend <- getOption("BTYDplus.parallel", "auto")
+  if (backend == "auto")
+    backend <- if (.Platform$OS.type == "windows") "psock" else "fork"
+  cat("running in parallel on", ncores, "cores\n")
+  if (backend == "fork")
+    return(mclapply(seq_len(chains), FUN, mc.cores = ncores))
+  iseed <- sample.int(.Machine$integer.max, 1)
+  cl <- makePSOCKcluster(ncores)
+  on.exit(stopCluster(cl), add = TRUE)
+  clusterCall(cl, function(paths) invisible(.libPaths(paths)), .libPaths())
+  clusterSetRNGStream(cl, iseed)
+  parLapply(cl, seq_len(chains), FUN)
+}

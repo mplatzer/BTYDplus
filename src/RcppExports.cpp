@@ -93,6 +93,40 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// draw_future_transactions_cpp
+NumericMatrix draw_future_transactions_cpp(NumericVector Tcal, NumericVector Tstar, NumericVector tx, NumericMatrix tau, NumericMatrix k, NumericMatrix lambda);
+RcppExport SEXP _BTYDplus_draw_future_transactions_cpp(SEXP TcalSEXP, SEXP TstarSEXP, SEXP txSEXP, SEXP tauSEXP, SEXP kSEXP, SEXP lambdaSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type Tcal(TcalSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type Tstar(TstarSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type tx(txSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type k(kSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type lambda(lambdaSEXP);
+    rcpp_result_gen = Rcpp::wrap(draw_future_transactions_cpp(Tcal, Tstar, tx, tau, k, lambda));
+    return rcpp_result_gen;
+END_RCPP
+}
+// pnbd_draw_level_1_cpp
+NumericMatrix pnbd_draw_level_1_cpp(NumericMatrix level_1_cur, NumericVector x, NumericVector tx, NumericVector Tcal, double r, double alpha, double s, double beta);
+RcppExport SEXP _BTYDplus_pnbd_draw_level_1_cpp(SEXP level_1_curSEXP, SEXP xSEXP, SEXP txSEXP, SEXP TcalSEXP, SEXP rSEXP, SEXP alphaSEXP, SEXP sSEXP, SEXP betaSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type level_1_cur(level_1_curSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type tx(txSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type Tcal(TcalSEXP);
+    Rcpp::traits::input_parameter< double >::type r(rSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< double >::type s(sSEXP);
+    Rcpp::traits::input_parameter< double >::type beta(betaSEXP);
+    rcpp_result_gen = Rcpp::wrap(pnbd_draw_level_1_cpp(level_1_cur, x, tx, Tcal, r, alpha, s, beta));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_BTYDplus_slice_sample_gamma_parameters", (DL_FUNC) &_BTYDplus_slice_sample_gamma_parameters, 5},
@@ -100,6 +134,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_BTYDplus_pggg_slice_sample", (DL_FUNC) &_BTYDplus_pggg_slice_sample, 15},
     {"_BTYDplus_xbgcnbd_pmf_cpp", (DL_FUNC) &_BTYDplus_xbgcnbd_pmf_cpp, 4},
     {"_BTYDplus_xbgcnbd_exp_cpp", (DL_FUNC) &_BTYDplus_xbgcnbd_exp_cpp, 3},
+    {"_BTYDplus_draw_future_transactions_cpp", (DL_FUNC) &_BTYDplus_draw_future_transactions_cpp, 6},
+    {"_BTYDplus_pnbd_draw_level_1_cpp", (DL_FUNC) &_BTYDplus_pnbd_draw_level_1_cpp, 8},
     {NULL, NULL, 0}
 };
 

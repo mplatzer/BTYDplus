@@ -16,7 +16,8 @@
 #' @param burnin Number of initial MCMC steps which are discarded.
 #' @param thin Only every \code{thin}-th MCMC step will be returned.
 #' @param chains Number of MCMC chains to be run.
-#' @param mc.cores Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.
+#' @param mc.cores Number of cores to use in parallel. Defaults to \code{min(chains, detectCores())}. Chains
+#'   run in forked processes on Unix, and in a PSOCK cluster on Windows.
 #' @param param_init List of start values for cohort-level parameters.
 #' @param trace Print logging statement every \code{trace}-th iteration. Not available for \code{mc.cores > 1}.
 #' @return List of length 2:
@@ -220,12 +221,8 @@ pggg.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
   stopifnot(all(c("x", "t.x", "T.cal", "litt") %in% names(cal.cbs)))
   stopifnot(all(is.finite(cal.cbs$litt)))
 
-  # run multiple chains - executed in parallel on Unix
-  ncores <- ifelse(!is.null(mc.cores), min(chains, mc.cores), ifelse(.Platform$OS.type == "windows", 1, min(chains,
-    detectCores())))
-  if (ncores > 1)
-    cat("running in parallel on", ncores, "cores\n")
-  draws <- mclapply(1:chains, function(i) run_single_chain(i, cal.cbs, hyper_prior), mc.cores = ncores)
+  # run multiple chains - executed in parallel if possible
+  draws <- run_mcmc_chains(chains, mc.cores, function(i) run_single_chain(i, cal.cbs, hyper_prior))
 
   # merge chains into code::mcmc.list objects
   out <- list(level_1 = lapply(1:nrow(cal.cbs), function(i) mcmc.list(lapply(draws, function(draw) draw$level_1[[i]]))),
