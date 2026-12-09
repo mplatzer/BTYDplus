@@ -15,7 +15,8 @@
 #' @param burnin Number of initial MCMC steps which are discarded.
 #' @param thin Only every \code{thin}-th MCMC step will be returned.
 #' @param chains Number of MCMC chains to be run.
-#' @param mc.cores Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.
+#' @param mc.cores Number of cores to use in parallel. Defaults to \code{min(chains, detectCores())}. Chains
+#'   run in forked processes on Unix, and in a PSOCK cluster on Windows.
 #' @param use_data_augmentation deprecated
 #' @param param_init List of start values for cohort-level parameters.
 #' @param trace Print logging statement every \code{trace}-th iteration. Set to 0 to disable logging. Not available for \code{mc.cores > 1}.
@@ -66,65 +67,9 @@ pnbd.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
     slice_sample_gamma_parameters(x, cur_params, hyper, steps = 50, w = 0.1)
   }
 
-  # ** methods to sample individual-level parameters (with data augmentation) **
-
-  draw_lambda <- function(data, level_1, level_2) {
-    N <- nrow(data)
-    x <- data$x
-    T.cal <- data$T.cal
-    tau <- level_1["tau", ]
-    r <- level_2["r"]
-    alpha <- level_2["alpha"]
-
-    lambda <- rgamma(n = N, shape = r + x, rate = alpha + pmin(tau, T.cal))
-    lambda[lambda == 0 | log(lambda) < -30] <- exp(-30)  # avoid numeric overflow
-    return(lambda)
-  }
-
-  draw_mu <- function(data, level_1, level_2) {
-    N <- nrow(data)
-    tau <- level_1["tau", ]
-    s <- level_2["s"]
-    beta <- level_2["beta"]
-
-    mu <- rgamma(n = N, shape = s + 1, rate = beta + tau)
-    mu[mu == 0 | log(mu) < -30] <- exp(-30)  # avoid numeric overflow
-    return(mu)
-  }
-
-  draw_tau <- function(data, level_1) {
-    N <- nrow(data)
-    tx <- data$t.x
-    Tcal <- data$T.cal
-    lambda <- level_1["lambda", ]
-    mu <- level_1["mu", ]
-
-    mu_lam <- mu + lambda
-    t_diff <- Tcal - tx
-
-    # sample z
-    p_alive <- 1 / (1 + (mu / mu_lam) * (exp(mu_lam * t_diff) - 1))
-    alive <- p_alive > runif(n = N)
-
-    # sample tau
-    tau <- numeric(N)
-
-    # Case: still alive - left truncated exponential distribution -> [Tcal, Inf]
-    if (any(alive)) {
-      tau[alive] <- Tcal[alive] + rexp(sum(alive), mu[alive])
-    }
-
-    # Case: churned - double truncated exponential distribution -> [tx, Tcal]
-    if (any(!alive)) {
-      mu_lam_tx <- pmin(700, mu_lam[!alive] * tx[!alive])
-      mu_lam_Tcal <- pmin(700, mu_lam[!alive] * Tcal[!alive])
-      # sample with https://en.wikipedia.org/wiki/Inverse_transform_sampling
-      rand <- runif(n = sum(!alive))
-      tau[!alive] <- -log((1 - rand) * exp(-mu_lam_tx) + rand * exp(-mu_lam_Tcal)) / mu_lam[!alive] # nolint
-    }
-
-    return(tau)
-  }
+  # ** individual-level parameters {lambda, mu, tau, z} are sampled in C++ via
+  #    pnbd_draw_level_1_cpp; lambda and mu are drawn from their gamma full
+  #    conditionals, and tau is drawn with data augmentation (z = alive) **
 
   run_single_chain <- function(chain_id = 1, data, hyper_prior) {
 
@@ -153,6 +98,10 @@ pnbd.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
 
     ## run MCMC chain ##
 
+    x <- as.numeric(data$x)
+    t.x <- as.numeric(data$t.x)
+    T.cal <- as.numeric(data$T.cal)
+
     for (step in 1:(burnin + mcmc)) {
       if (trace > 0 && step %% trace == 0)
         cat("chain:", chain_id, "step:", step, "of", (burnin + mcmc), "\n")
@@ -164,11 +113,9 @@ pnbd.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
         level_2_draws[idx, ] <- level_2
       }
 
-      # draw individual-level parameters
-      level_1["lambda", ] <- draw_lambda(data, level_1, level_2)
-      level_1["mu", ] <- draw_mu(data, level_1, level_2)
-      level_1["tau", ] <- draw_tau(data, level_1)
-      level_1["z", ] <- as.numeric(level_1["tau", ] > data$T.cal)
+      # draw individual-level parameters {lambda, mu, tau, z}
+      level_1[] <- pnbd_draw_level_1_cpp(level_1, x, t.x, T.cal,
+                                         level_2[["r"]], level_2[["alpha"]], level_2[["s"]], level_2[["beta"]])
 
       # draw heterogeneity parameters
       level_2[c("r", "alpha")] <- draw_gamma_params("lambda", level_1, level_2, hyper_prior)
@@ -210,12 +157,8 @@ pnbd.mcmc.DrawParameters <- function(cal.cbs, mcmc = 2500, burnin = 500, thin = 
   stopifnot(all(c("x", "t.x", "T.cal") %in% names(cal.cbs)))
   stopifnot(all(is.finite(cal.cbs$litt)))
 
-  # run multiple chains - executed in parallel on Unix
-  ncores <- ifelse(!is.null(mc.cores), min(chains, mc.cores), ifelse(.Platform$OS.type == "windows", 1, min(chains,
-    detectCores())))
-  if (ncores > 1)
-    cat("running in parallel on", ncores, "cores\n")
-  draws <- mclapply(1:chains, function(i) run_single_chain(i, cal.cbs, hyper_prior), mc.cores = ncores)
+  # run multiple chains - executed in parallel if possible
+  draws <- run_mcmc_chains(chains, mc.cores, function(i) run_single_chain(i, cal.cbs, hyper_prior))
   check_mcmc_chains(draws)
 
   # merge chains into code::mcmc.list objects

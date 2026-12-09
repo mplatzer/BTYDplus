@@ -36,16 +36,46 @@ using namespace Rcpp;
 //   y0 - rexp(1)
 // All other steps remain unmodified.
 
-NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
-                        NumericVector params,
-                        NumericVector x0,
-                        int steps = 10,
-                        double w = 1,
-                        double lower = -INFINITY,
-                        double upper = INFINITY) {
+// The implementation below works on plain C arrays (dimension <= 2) instead of
+// Rcpp::NumericVector, to avoid repeated heap allocations in the inner loops.
+// It consumes R's random number stream in exactly the same order and with the
+// same transformations as the previous implementation, which was based on
+// Rcpp sugar `rexp(1)` and `runif(1, a, b)`, so results are identical for a
+// given seed.
 
+typedef double (*slice_logfn)(const double* x, const double* params);
+
+// equivalent of Rcpp sugar `runif(1)[0]`
+static inline double unif_0_1() {
+  double u;
+  do { u = unif_rand(); } while (u <= 0 || u >= 1);
+  return u;
+}
+
+// equivalent of Rcpp sugar `runif(1, a, b)[0]`
+static inline double unif_a_b(double a, double b) {
+  if (!R_FINITE(a) || !R_FINITE(b) || b < a) return R_NaN;
+  if (a == b) return a;
+  return a + (b - a) * unif_0_1();
+}
+
+static const int SLICE_MAX_DIM = 2;
+
+// slice sample `steps` times from the (unnormalized) log density `logfn`,
+// starting at `x0` (of length `dim`); result is written to `out`.
+static void slice_sample_cpp(slice_logfn logfn,
+                             const double* params,
+                             const double* x0,
+                             int dim,
+                             double* out,
+                             int steps = 10,
+                             double w = 1,
+                             double lower = -INFINITY,
+                             double upper = INFINITY) {
+
+  if (dim < 1 || dim > SLICE_MAX_DIM) ::Rf_error("slice_sample_cpp supports only dim 1 or 2");
   double u, r0, r1, logy, logz, logys;
-  NumericVector x, xs, L, R;
+  double x[SLICE_MAX_DIM], xs[SLICE_MAX_DIM], L[SLICE_MAX_DIM], R[SLICE_MAX_DIM];
 
   // a non-finite or non-positive step width (e.g. due to a heterogeneity
   // parameter that underflowed to zero) would turn the search interval into NaN
@@ -57,21 +87,23 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
     }
   }
 
-  x = clone(x0);
+  for (int j = 0; j < dim; j++) x[j] = x0[j];
   logy = logfn(x, params);
 
   for (int i = 0; i < steps; i++) {
 
-    for (int j = 0; j < x0.size(); j++) {
+    for (int j = 0; j < dim; j++) {
       // draw uniformly from [0, y]
-      logz = logy - rexp(1)[0];
+      logz = logy - exp_rand();
 
       // expand search range along coordinate j; all other coordinates need
       // to be at their current values, and not at stale values from stepping
       // out along previous coordinates
-      L = clone(x);
-      R = clone(x);
-      u = runif(1)[0] * w;
+      for (int k = 0; k < dim; k++) {
+        L[k] = x[k];
+        R[k] = x[k];
+      }
+      u = unif_0_1() * w;
       L[j] = x[j] - u;
       R[j] = x[j] + (w-u);
       while ( L[j] > lower && logfn(L, params) > logz )
@@ -83,11 +115,11 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
       r0 = std::max(L[j], lower);
       r1 = std::min(R[j], upper);
 
-      xs = clone(x);
+      for (int k = 0; k < dim; k++) xs[k] = x[k];
       int cnt = 0;
       do {
         cnt++;
-        xs[j] = runif(1, r0, r1)[0];
+        xs[j] = unif_a_b(r0, r1);
         logys = logfn(xs, params);
         if ( logys > logz )
           break;
@@ -104,12 +136,12 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
         "Consider using a larger cohort, or providing reasonable starting values "
         "via `param_init`.");
 
-      x = clone(xs);
+      for (int k = 0; k < dim; k++) x[k] = xs[k];
       logy = logys;
     }
   }
 
-  return x;
+  for (int j = 0; j < dim; j++) out[j] = x[j];
 }
 
 // // draw from gamma distribution (for test purposes)
@@ -145,7 +177,7 @@ NumericVector slice_sample_cpp(double (*logfn)(NumericVector, NumericVector),
 
 // estimate parameters of gamma distribution
 
-double post_gamma_parameters(NumericVector log_data, NumericVector params) {
+double post_gamma_parameters(const double* log_data, const double* params) {
   double shape = exp(log_data[0]);
   double rate = exp(log_data[1]);
   double len_x = params[0];
@@ -168,13 +200,17 @@ NumericVector slice_sample_gamma_parameters(NumericVector data, NumericVector in
                                             NumericVector hyper, double steps = 20, double w = 1) {
   NumericVector params = NumericVector::create(data.size(), sum(data), sum(log(data)),
                                                 hyper[0], hyper[1], hyper[2], hyper[3]);
+  if (init.size() != 2) ::Rf_error("init needs to be of size 2");
   // bound the log-scale parameters to [-30, 30] to avoid numeric under-/overflow
   // of shape and rate, which can otherwise drift towards 0 for small datasets
   // with little information (#61); this mirrors the bound used for mu
   double lower = -30;
   double upper = 30;
-  NumericVector log_init = pmin(pmax(log(init), lower), upper);
-  return exp(slice_sample_cpp(post_gamma_parameters, params, log_init, steps, w, lower, upper));
+  double x0[2];
+  for (int j = 0; j < 2; j++) x0[j] = std::min(std::max(log(init[j]), lower), upper);
+  double res[2];
+  slice_sample_cpp(post_gamma_parameters, params.begin(), x0, 2, res, steps, w, lower, upper);
+  return NumericVector::create(exp(res[0]), exp(res[1]));
 }
 
 /*** R
@@ -300,7 +336,7 @@ NumericVector pggg_palive(NumericVector x, NumericVector tx, NumericVector Tcal,
 }
 
 
-double pggg_post_tau(NumericVector data, NumericVector params) {
+double pggg_post_tau(const double* data, const double* params) {
   double tau_    = data[0];
 //  double x      = params[0];
 //  double tx     = params[1];
@@ -321,7 +357,7 @@ double pggg_post_tau(NumericVector data, NumericVector params) {
 }
 
 
-double pggg_post_k(NumericVector data, NumericVector params) {
+double pggg_post_k(const double* data, const double* params) {
   double k_     = data[0];
   double x      = params[0];
   double tx     = params[1];
@@ -344,7 +380,7 @@ double pggg_post_k(NumericVector data, NumericVector params) {
     log_one_minus_F;
 }
 
-double pggg_post_lambda(NumericVector data, NumericVector params) {
+double pggg_post_lambda(const double* data, const double* params) {
   double lambda_ = data[0];
   double x       = params[0];
   double tx      = params[1];
@@ -375,20 +411,30 @@ NumericVector pggg_slice_sample(String what,
                                   double t, double gamma, double r, double alpha, double s, double beta) {
   int N = x.size();
   NumericVector out(N);
+  int mode;
+  if (what == "k") mode = 0;
+  else if (what == "lambda") mode = 1;
+  else if (what == "tau") mode = 2;
+  else ::Rf_error("unknown value for 'what'");
 
+  double params[14];
+  double x0, res;
   for (int i=0; i<N; i++) {
-    NumericVector params = NumericVector::create(
-                              x[i], tx[i], Tcal[i], litt[i],
-                              k[i], lambda[i], mu[i], tau[i],
-                              t, gamma, r, alpha, s, beta);
-    //Rcpp::Rcout << i << " - " << x[i] << " - " << tx[i] << " - " << Tcal[i] << " - " << litt[i] << " - " << k[i] << " - " << lambda[i] << " - " << mu[i] << " - " << tau[i] << " - " << t << " - " << gamma << " - " << r << " - " << alpha << " - " << s << " - " << beta << " - " << std::endl;
-    if (what == "k") {
-      out[i] = slice_sample_cpp(pggg_post_k, params, NumericVector::create(k[i]), 3, 3 * sqrt(t) / gamma, 1e-1, 1e+3)[0];
-    } else if (what == "lambda") {
-      out[i] = slice_sample_cpp(pggg_post_lambda, params, NumericVector::create(lambda[i]), 3, 3 * sqrt(r) / alpha, 1e-30, 1e+5)[0];
-    } else if (what == "tau") {
-      double tau_init = std::min(Tcal[i]-tx[i], ::Rf_rgamma(k[i], 1/(k[i]*lambda[i]))) / 2;
-      out[i] = tx[i] + slice_sample_cpp(pggg_post_tau, params, NumericVector::create(tau_init), 6, (Tcal[i]-tx[i])/2, 0, Tcal[i]-tx[i])[0];
+    params[0] = x[i]; params[1] = tx[i]; params[2] = Tcal[i]; params[3] = litt[i];
+    params[4] = k[i]; params[5] = lambda[i]; params[6] = mu[i]; params[7] = tau[i];
+    params[8] = t; params[9] = gamma; params[10] = r; params[11] = alpha; params[12] = s; params[13] = beta;
+    if (mode == 0) {
+      x0 = k[i];
+      slice_sample_cpp(pggg_post_k, params, &x0, 1, &res, 3, 3 * sqrt(t) / gamma, 1e-1, 1e+3);
+      out[i] = res;
+    } else if (mode == 1) {
+      x0 = lambda[i];
+      slice_sample_cpp(pggg_post_lambda, params, &x0, 1, &res, 3, 3 * sqrt(r) / alpha, 1e-30, 1e+5);
+      out[i] = res;
+    } else {
+      x0 = std::min(Tcal[i]-tx[i], ::Rf_rgamma(k[i], 1/(k[i]*lambda[i]))) / 2;
+      slice_sample_cpp(pggg_post_tau, params, &x0, 1, &res, 6, (Tcal[i]-tx[i])/2, 0, Tcal[i]-tx[i]);
+      out[i] = tx[i] + res;
     }
   }
   return out;
@@ -530,3 +576,124 @@ NumericVector xbgcnbd_exp_cpp(NumericVector params, NumericVector t, bool dropou
   stopifnot(round(sum(sapply(1:1000, function(i) i * xbgcnbd_pmf_cpp(params, 10, i))), 5) ==
             round(xbgcnbd_exp_cpp(params, 10), 5))
 */
+
+
+// ********* Future transactions **********
+
+// Draws the number of transactions within (T.cal, T.cal + T.star] for each
+// customer and each parameter draw. All input matrices are [draws x customers].
+// For an alive customer (tau > T.cal), the first inter-transaction time is drawn
+// from a gamma distribution left-truncated at (T.cal - t.x) via inverse
+// transform sampling, and subsequent inter-transaction times are drawn until
+// min(T.cal + T.star, tau) is exceeded.
+
+// [[Rcpp::export]]
+NumericMatrix draw_future_transactions_cpp(NumericVector Tcal, NumericVector Tstar, NumericVector tx,
+                                           NumericMatrix tau, NumericMatrix k, NumericMatrix lambda) {
+  int nr_of_draws = tau.nrow();
+  int nr_of_cust = tau.ncol();
+  if (Tcal.size() != nr_of_cust || Tstar.size() != nr_of_cust || tx.size() != nr_of_cust ||
+      k.nrow() != nr_of_draws || k.ncol() != nr_of_cust ||
+      lambda.nrow() != nr_of_draws || lambda.ncol() != nr_of_cust)
+    ::Rf_error("dimension mismatch");
+  NumericMatrix out(nr_of_draws, nr_of_cust);
+  long iter = 0;
+  for (int j = 0; j < nr_of_cust; j++) {
+    for (int i = 0; i < nr_of_draws; i++) {
+      double tau_ = tau(i, j);
+      if (!(tau_ > Tcal[j])) {
+        out(i, j) = 0;
+        continue;
+      }
+      double k_ = k(i, j);
+      double scale = 1 / (k_ * lambda(i, j));
+      double minT = std::min(Tcal[j] + Tstar[j] - tx[j], tau_ - tx[j]);
+      // left-truncated first inter-transaction time
+      double rand = R::runif(R::pgamma(Tcal[j] - tx[j], k_, scale, 1, 0), 1);
+      double sum_itt = R::qgamma(rand, k_, scale, 1, 0);
+      if (ISNAN(sum_itt)) {
+        out(i, j) = NA_REAL;
+        continue;
+      }
+      double cnt = 0;
+      while (sum_itt < minT) {
+        cnt++;
+        sum_itt += R::rgamma(k_, scale);
+        if (++iter % 1000000 == 0) Rcpp::checkUserInterrupt();
+      }
+      out(i, j) = cnt;
+    }
+  }
+  return out;
+}
+
+
+// ********* Pareto/NBD (HB) **********
+
+static inline double floor_exp30(double v) {
+  // R: v[v == 0 | log(v) < -30] <- exp(-30)
+  return (v == 0 || log(v) < -30) ? exp(-30.0) : v;
+}
+
+static inline double pmin700(double v) {
+  // R: pmin(700, v), which propagates NaN
+  return (ISNAN(v) || v < 700) ? v : 700;
+}
+
+// One Gibbs step for the individual-level parameters of Pareto/NBD (HB):
+// draws lambda, mu, tau and z, in this order, given the cohort-level
+// parameters. Consumes R's RNG in the same order as the former vectorized R
+// implementation, and thus returns identical results for the same seed.
+// `level_1_cur` is a 4 x N matrix with rows (lambda, mu, tau, z); an updated
+// copy is returned.
+
+// [[Rcpp::export]]
+NumericMatrix pnbd_draw_level_1_cpp(NumericMatrix level_1_cur, NumericVector x, NumericVector tx, NumericVector Tcal,
+                                    double r, double alpha, double s, double beta) {
+#ifdef __clang__
+  // do not fuse multiply-adds, to match R's arithmetic as closely as possible
+#pragma clang fp contract(off)
+#endif
+  int N = x.size();
+  if (level_1_cur.nrow() != 4 || level_1_cur.ncol() != N || tx.size() != N || Tcal.size() != N)
+    ::Rf_error("dimension mismatch");
+  NumericMatrix level_1 = clone(level_1_cur);
+  // lambda ~ Gamma(r + x, alpha + min(tau, Tcal))
+  for (int i = 0; i < N; i++) {
+    double tau = level_1(2, i);
+    double scale = 1 / (alpha + std::min(tau, Tcal[i]));
+    level_1(0, i) = floor_exp30(R::rgamma(r + x[i], scale));
+  }
+  // mu ~ Gamma(s + 1, beta + tau)
+  for (int i = 0; i < N; i++) {
+    double scale = 1 / (beta + level_1(2, i));
+    level_1(1, i) = floor_exp30(R::rgamma(s + 1, scale));
+  }
+  // z ~ Bernoulli(P(alive))
+  std::vector<double> mu_lam(N);
+  std::vector<int> alive(N);
+  for (int i = 0; i < N; i++) {
+    double lambda = level_1(0, i);
+    double mu = level_1(1, i);
+    mu_lam[i] = mu + lambda;
+    double p_alive = 1 / (1 + (mu / mu_lam[i]) * (exp(mu_lam[i] * (Tcal[i] - tx[i])) - 1));
+    alive[i] = p_alive > unif_0_1();
+  }
+  // tau | alive ~ Tcal + Exp(mu)
+  for (int i = 0; i < N; i++) {
+    if (alive[i]) level_1(2, i) = Tcal[i] + R::rexp(1 / level_1(1, i));
+  }
+  // tau | churned ~ double truncated exponential on [tx, Tcal]
+  for (int i = 0; i < N; i++) {
+    if (!alive[i]) {
+      double mu_lam_tx = pmin700(mu_lam[i] * tx[i]);
+      double mu_lam_Tcal = pmin700(mu_lam[i] * Tcal[i]);
+      double rand = unif_0_1();
+      level_1(2, i) = -log((1 - rand) * exp(-mu_lam_tx) + rand * exp(-mu_lam_Tcal)) / mu_lam[i];
+    }
+  }
+  for (int i = 0; i < N; i++) {
+    level_1(3, i) = level_1(2, i) > Tcal[i] ? 1 : 0;
+  }
+  return level_1;
+}
