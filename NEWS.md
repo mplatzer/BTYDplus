@@ -7,7 +7,7 @@
 - `pggg.mcmc.DrawParameters` no longer fails with "slice_sample_cpp loop did not finish" for small datasets with few repeat transactions; heterogeneity parameters are now bounded to avoid numeric underflow, and the remaining error explains the likely cause (#61)
 - add `bias.corr` argument to `(m)bgcnbd.ConditionalExpectedTransactions` to explicitly control the bias correction, which was so far only applied heuristically for 100+ customers (#73)
 - fix the gamma heterogeneity draws in `pnbd.mcmc.DrawParameters` and `pggg.mcmc.DrawParameters`, which sampled on the log scale without the Jacobian and thus used a slightly different prior than documented; results change slightly
-- add GitHub Actions CI (R CMD check, test coverage), replacing Travis CI
+- add GitHub Actions CI (R CMD check), replacing Travis CI
 - migrate tests to testthat 3rd edition
 - declare `parallel` in Imports; require R >= 3.5.0 and BTYD >= 2.4
 - register native routines via `useDynLib(.registration = TRUE)`
