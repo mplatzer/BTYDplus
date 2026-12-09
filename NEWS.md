@@ -6,7 +6,7 @@
 - MCMC samplers (`pnbd.mcmc.DrawParameters`, `pggg.mcmc.DrawParameters`, `abe.mcmc.DrawParameters`) now report failed chains with a clear error, incl. the underlying error message, instead of the misleading "Arguments must be mcmc objects" (#76)
 - `pggg.mcmc.DrawParameters` no longer fails with "slice_sample_cpp loop did not finish" for small datasets with few repeat transactions; heterogeneity parameters are now bounded to avoid numeric underflow, and the remaining error explains the likely cause (#61)
 - add `bias.corr` argument to `(m)bgcnbd.ConditionalExpectedTransactions` to explicitly control the bias correction, which was so far only applied heuristically for 100+ customers (#73)
-- add GitHub Actions CI (R CMD check, test coverage), replacing Travis CI
+- add GitHub Actions CI (R CMD check), replacing Travis CI
 - migrate tests to testthat 3rd edition
 - declare `parallel` in Imports; require R >= 3.5.0 and BTYD >= 2.4
 - register native routines via `useDynLib(.registration = TRUE)`

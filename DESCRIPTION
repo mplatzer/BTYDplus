@@ -32,7 +32,6 @@ Imports:
     graphics
 Suggests:
     testthat (>= 3.0.0),
-    covr,
     knitr,
     rmarkdown,
     gsl,

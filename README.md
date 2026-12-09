@@ -1,7 +1,6 @@
 # BTYDplus
 
 [![R-CMD-check](https://github.com/mplatzer/BTYDplus/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/mplatzer/BTYDplus/actions/workflows/R-CMD-check.yaml)
-[![Codecov test coverage](https://codecov.io/gh/mplatzer/BTYDplus/graph/badge.svg)](https://app.codecov.io/gh/mplatzer/BTYDplus)
 [![License](https://img.shields.io/badge/license-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![CRAN_Status_Badge](https://www.r-pkg.org/badges/version/BTYDplus)](https://CRAN.R-project.org/package=BTYDplus)
 ![CRAN Downloads month](https://cranlogs.r-pkg.org/badges/BTYDplus)

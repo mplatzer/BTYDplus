@@ -6,4 +6,3 @@
 ^\.lintr$
 ^cran-comments\.md$
 ^LICENSE\.md$
-^codecov\.yml$
