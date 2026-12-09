@@ -31,7 +31,8 @@ event log of a customer cohort with \code{\link{elog2cbs}}.}
 
 \item{chains}{Number of MCMC chains to be run.}
 
-\item{mc.cores}{Number of cores to use in parallel (Unix only). Defaults to \code{min(chains, detectCores())}.}
+\item{mc.cores}{Number of cores to use in parallel. Defaults to \code{min(chains, detectCores())}. Chains
+run in forked processes on Unix, and in a PSOCK cluster on Windows.}
 
 \item{param_init}{List of start values for cohort-level parameters.}
 

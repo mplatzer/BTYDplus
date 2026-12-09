@@ -6,10 +6,28 @@
 - MCMC samplers (`pnbd.mcmc.DrawParameters`, `pggg.mcmc.DrawParameters`, `abe.mcmc.DrawParameters`) now report failed chains with a clear error, incl. the underlying error message, instead of the misleading "Arguments must be mcmc objects" (#76)
 - `pggg.mcmc.DrawParameters` no longer fails with "slice_sample_cpp loop did not finish" for small datasets with few repeat transactions; heterogeneity parameters are now bounded to avoid numeric underflow, and the remaining error explains the likely cause (#61)
 - add `bias.corr` argument to `(m)bgcnbd.ConditionalExpectedTransactions` to explicitly control the bias correction, which was so far only applied heuristically for 100+ customers (#73)
+- fix the gamma heterogeneity draws in `pnbd.mcmc.DrawParameters` and `pggg.mcmc.DrawParameters`, which sampled on the log scale without the Jacobian and thus used a slightly different prior than documented; results change slightly
 - add GitHub Actions CI (R CMD check), replacing Travis CI
 - migrate tests to testthat 3rd edition
 - declare `parallel` in Imports; require R >= 3.5.0 and BTYD >= 2.4
 - register native routines via `useDynLib(.registration = TRUE)`
+- performance: faster MCMC samplers and post-processing, with unchanged results
+  - C++ slice sampler no longer allocates vectors in its inner loops; draws are bit-identical to the previous implementation for a given seed
+  - Pareto/NBD (HB) individual-level Gibbs step runs in C++; draws are bit-identical to the previous implementation for a given seed
+  - `mcmc.DrawFutureTransactions` is implemented in C++; draws are equivalent in distribution (not bit-identical)
+  - `mcmc.ExpectedCumulativeTransactions` counts via sort + binary search instead of an O(n^2) rescan; results are identical
+  - chains run on a PSOCK cluster on Windows, so `mc.cores` is honoured on all platforms (select via `options(BTYDplus.parallel = "psock")` on Unix)
+  - benchmark (`data-raw/bench.R`; 1,000 simulated customers, mcmc = 1000, burnin = 200, thin = 10; median of 3 runs, seconds, macOS / R 4.6):
+
+    | function                                     | 1.2.0 | new   | speedup |
+    |----------------------------------------------|-------|-------|---------|
+    | pnbd.mcmc.DrawParameters (1 chain)           |  0.55 |  0.29 |    1.9x |
+    | pggg.mcmc.DrawParameters (1 chain)           | 22.66 | 11.35 |    2.0x |
+    | abe.mcmc.DrawParameters (1 chain)            |  0.73 |  0.67 |    1.1x |
+    | pnbd.mcmc.DrawParameters (2 chains, 2 cores) |  0.68 |  0.36 |    1.9x |
+    | mcmc.DrawFutureTransactions (Pareto/NBD)     |  0.37 |  0.02 |   16.0x |
+    | mcmc.DrawFutureTransactions (Pareto/GGG)     |  0.57 |  0.05 |   11.0x |
+    | mcmc.ExpectedCumulativeTransactions          |  0.68 |  0.60 |    1.1x |
 
 # BTYDplus 1.2.0
 

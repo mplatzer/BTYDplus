@@ -71,7 +71,8 @@ test_that("2-dim slice sampling of gamma parameters matches a Metropolis referen
     sh <- exp(lx[1])
     ra <- exp(lx[2])
     length(data) * (sh * log(ra) - lgamma(sh)) + (sh - 1) * sum(log(data)) - ra * sum(data) +
-      (hyper[1] - 1) * log(sh) - sh * hyper[2] + (hyper[3] - 1) * log(ra) - ra * hyper[4]
+      (hyper[1] - 1) * log(sh) - sh * hyper[2] + (hyper[3] - 1) * log(ra) - ra * hyper[4] +
+      lx[1] + lx[2]  # log-Jacobian, as we sample on the log scale
   }
   # reference: random-walk Metropolis on log scale
   n <- 5e4
@@ -98,4 +99,20 @@ test_that("2-dim slice sampling of gamma parameters matches a Metropolis referen
   draws <- draws[-(1:1e3), ]
   expect_equal(colMeans(draws), colMeans(ref), tolerance = 0.05, scale = 1)
   expect_equal(apply(draws, 2, sd), apply(ref, 2, sd), tolerance = 0.05, scale = 1)
+})
+
+test_that("gamma parameter sampling accounts for the log-scale Jacobian", {
+  skip_on_cran()
+  # without data, the posterior equals the prior: shape ~ Gamma(2, 1), rate ~ Gamma(3, 2)
+  set.seed(1)
+  hyper <- c(2, 1, 3, 2)
+  x <- c(1, 1)
+  draws <- matrix(NA_real_, 2e4, 2)
+  for (i in 1:2e4) {
+    x <- BTYDplus:::slice_sample_gamma_parameters(numeric(0), x, hyper, steps = 1, w = 0.5)
+    draws[i, ] <- x
+  }
+  draws <- draws[-(1:1e3), ]
+  expect_equal(colMeans(draws), c(2 / 1, 3 / 2), tolerance = 0.05)
+  expect_equal(apply(draws, 2, var), c(2 / 1^2, 3 / 2^2), tolerance = 0.15)
 })

@@ -62,59 +62,40 @@ mcmc.DrawFutureTransactions <- function(cal.cbs, draws, T.star = cal.cbs$T.star,
   if (is.null(T.star))
     stop("T.star is missing")
 
-  x.stars <- array(NA_real_, dim = c(nr_of_draws, nr_of_cust))
   if (length(T.star) == 1)
     T.star <- rep(T.star, nr_of_cust)
+  stopifnot(length(T.star) == nr_of_cust)
 
-  draw_left_truncated_gamma <- function(lower, k, lambda) {
-    rand <- runif(1, pgamma(lower, k, k * lambda), 1)
-    qgamma(rand, k, k * lambda)
+  taus <- mcmc.level1.matrix(draws, "tau")
+  if ("k" %in% parameters) {
+    ks <- mcmc.level1.matrix(draws, "k")
+  } else {
+    ks <- array(1, dim = dim(taus))
+  }
+  lambdas <- mcmc.level1.matrix(draws, "lambda")
+  if (!is.null(sample_size)) {
+    # for each customer, sample with replacement from the parameter draws
+    idx <- cbind(as.vector(replicate(nr_of_cust, sample(nrow(taus), size = nr_of_draws, replace = TRUE))),
+                 rep(seq_len(nr_of_cust), each = nr_of_draws))
+    taus <- matrix(taus[idx], nrow = nr_of_draws)
+    ks <- matrix(ks[idx], nrow = nr_of_draws)
+    lambdas <- matrix(lambdas[idx], nrow = nr_of_draws)
   }
 
-  for (cust in 1:nrow(cal.cbs)) {
-    Tcal <- cal.cbs$T.cal[cust]
-    Tstar <- T.star[cust]
-    tx <- cal.cbs$t.x[cust]
-    taus <- drop(as.matrix(draws$level_1[[cust]][, "tau"]))
-    if ("k" %in% parameters) {
-      ks <- drop(as.matrix(draws$level_1[[cust]][, "k"]))
-    } else {
-      ks <- rep(1, length(taus))
-    }
-    lambdas <- drop(as.matrix(draws$level_1[[cust]][, "lambda"]))
-    stopifnot(length(taus) == length(ks) && length(taus) == length(lambdas))
-    if (!is.null(sample_size)) {
-      idx <- sample(length(taus), size = sample_size, replace = TRUE)
-      taus <- taus[idx]
-      ks <- ks[idx]
-      lambdas <- lambdas[idx]
-    }
-    alive <- (taus > Tcal)
-
-    # Case: customer alive
-    for (draw in which(alive)) {
-      # sample itt which is larger than (Tcal-tx)
-      itts <- draw_left_truncated_gamma(Tcal - tx, ks[draw], lambdas[draw])
-      # sample 'sufficiently' large amount of inter-transaction times
-      minT <- pmin(Tcal + Tstar - tx, taus[draw] - tx)
-      nr_of_itt_draws <- pmax(10, round(minT * lambdas[draw]))
-      itts <- c(itts, rgamma(nr_of_itt_draws * 2, shape = ks[draw], rate = ks[draw] * lambdas[draw]))
-      if (sum(itts) < minT)
-        itts <- c(itts, rgamma(nr_of_itt_draws * 4, shape = ks[draw], rate = ks[draw] * lambdas[draw]))
-      if (sum(itts) < minT)
-        itts <- c(itts, rgamma(nr_of_itt_draws * 800, shape = ks[draw], rate = ks[draw] * lambdas[draw]))
-      if (sum(itts) < minT)
-        stop("not enough inter-transaction times sampled! cust:", cust, " draw:", draw, " ", sum(itts),
-          " < ", minT)
-      x.stars[draw, cust] <- sum(cumsum(itts) < minT)
-    }
-
-    # Case: customer churned
-    if (any(!alive)) {
-      x.stars[!alive, cust] <- 0
-    }
-  }
+  x.stars <- draw_future_transactions_cpp(as.numeric(cal.cbs$T.cal), as.numeric(T.star), as.numeric(cal.cbs$t.x),
+                                          taus, ks, lambdas)
   return(x.stars)
+}
+
+
+# Returns a [draws x customer] matrix of the customer-level parameter `param`,
+# with chains stacked in the same order as `as.matrix(mcmc.list)` does.
+mcmc.level1.matrix <- function(draws, param) {
+  nr_of_draws <- niter(draws$level_1[[1]]) * nchain(draws$level_1[[1]])
+  out <- vapply(draws$level_1, function(chains) {
+    unlist(lapply(chains, function(chain) unclass(chain)[, param]), use.names = FALSE)
+  }, numeric(nr_of_draws), USE.NAMES = FALSE)
+  matrix(out, nrow = nr_of_draws)
 }
 
 
@@ -352,18 +333,19 @@ mcmc.ExpectedCumulativeTransactions <- function(draws, T.cal, T.tot, n.periods.f
     elog <- elog[t > 0] # drop initial transaction
     elog
   }))
-  setkey(elog, t)
+  # sorted transaction times, so that the number of transactions before time
+  # `ut` can be looked up via binary search
+  elog_t <- sort(elog$t)
 
   intervals <- seq(T.tot / n.periods.final, T.tot, length.out = n.periods.final)
   cust.birth.periods <- max(T.cal) - T.cal
-  expected.transactions <- sapply(intervals, function(interval) {
+  expected.transactions <- vapply(intervals, function(interval) {
     if (interval <= min(cust.birth.periods))
       return(0)
     t <- interval - cust.birth.periods[cust.birth.periods < interval]
-    uEs <- sapply(unique(t), function(ut) elog[t < ut, .N] / sample_size)
-    names(uEs) <- unique(t)
-    sum(uEs[as.character(t)])
-  })
+    # number of simulated transactions with elog_t < t, for each t
+    sum(findInterval(t, elog_t, left.open = TRUE) / sample_size)
+  }, numeric(1))
   return(expected.transactions)
 }
 
