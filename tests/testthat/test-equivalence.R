@@ -6,8 +6,9 @@
 test_that("slice samplers reproduce reference draws of the former implementation", {
   # reference values were generated with the former Rcpp-vector based
   # `slice_sample_cpp`, using the very same calls and seed: BTYDplus 1.2.0 for
-  # the univariate samplers, and the version including the fix of #85 (step out
-  # from current values of all coordinates) for the bivariate `gamma` case
+  # the univariate samplers, and the version including the fixes of #85 (step
+  # out from current values of all coordinates) and #88 (log-Jacobian in the
+  # posterior) for the bivariate `gamma` case
   ns <- asNamespace("BTYDplus")
   set.seed(42)
   n <- 6
@@ -32,7 +33,7 @@ test_that("slice samplers reproduce reference draws of the former implementation
                0.172795898761846, 0.155026355751774, 0.0610335561980574),
     tau = c(3.31944538557022, 11.2473457799462, 23.0950595194483,
             31.3065208437767, 47.1487593417987, 14.3906187866912),
-    gamma = c(0.0128909326750699, 1.05529279722239e-13),
+    gamma = c(2.74902665302296, 2.65107789009475),
     palive = c(0.0862160750376818, 0.000229177144799333, 1.41841981790945e-05,
                0.0559192934981284, 0.306829954763365, 0.000376047961722378))
   expect_equal(out, ref, tolerance = 1e-8)
